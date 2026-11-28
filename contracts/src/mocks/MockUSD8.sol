@@ -4,11 +4,12 @@ pragma solidity ^0.8.24;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {IERC3009} from "../Checkout.sol";
 
 /// @title MockUSD8
 /// @notice Local stand-in for tUSD8: 6 decimals, the same EIP-712 domain ("tUSD8", version "2")
 ///         and the same EIP-3009 functions. Anyone can mint. FOR LOCAL TESTING ONLY.
-contract MockUSD8 is ERC20, EIP712 {
+contract MockUSD8 is ERC20, EIP712, IERC3009 {
     bytes32 public constant TRANSFER_WITH_AUTHORIZATION_TYPEHASH = keccak256(
         "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
     );
