@@ -25,6 +25,7 @@ export async function getLogsChunked<E extends AbiEvent>(
   const end = toBlock ?? (await client.getBlockNumber());
   const total = end >= fromBlock ? end - fromBlock + 1n : 0n;
   const out: unknown[] = [];
+  if (total === 0n) onProgress?.(0n, 0n);
   for (let start = fromBlock; start <= end; start += step) {
     const stop = start + step - 1n > end ? end : start + step - 1n;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

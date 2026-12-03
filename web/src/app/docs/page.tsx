@@ -3,7 +3,7 @@ import { links, TUSD8_ADDRESS } from "@aevum-kit/aevum";
 import { GitHubIcon } from "@/components/Icons";
 import { repoUrl } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Docs" };
+export const metadata: Metadata = { title: "PayFlow AI Docs" };
 
 const HACKATHON_URL = "https://dorahacks.io/hackathon/qday/detail";
 const DISCORD_URL = "https://discord.gg/bYPhjmrSfK";
@@ -15,6 +15,7 @@ const sections = [
   { id: "tokens", label: "Get test tokens" },
   { id: "deploy", label: "Deploy to Aevum" },
   { id: "checkout", label: "How the checkout works" },
+  { id: "agent-treasury", label: "Agent treasury and policy" },
   { id: "differences", label: "Differences from Ethereum" },
   { id: "commands", label: "Commands" },
   { id: "submitting", label: "Submitting your project" },
@@ -35,11 +36,10 @@ export default function DocsPage() {
     <main className="shell">
       <div className="page-head">
         <div>
-          <p className="eyebrow">Docs</p>
-          <h1>Build on Aevum testnet</h1>
+          <p className="eyebrow">PAYFLOW AI</p>
+          <h1>Documentation</h1>
           <p className="lede">
-            Everything in this kit, on one page: run it locally, deploy to chain 44005, and the few places where Aevum behaves differently
-            from Ethereum.
+            Learn how PayFlow AI combines AI-assisted payment proposals, human review, and smart-contract-enforced stablecoin spending policies on QDay Aevum. Explore the architecture, configure the agent treasury, deploy the contracts, and run the application.
           </p>
         </div>
         <a className="btn secondary" href={repoUrl} target="_blank" rel="noreferrer">
@@ -96,9 +96,9 @@ export default function DocsPage() {
                   <tr><td><strong>Payroll and Vesting</strong></td><td>Reuse the tUSD8 setup, the chunked event reader and the relayer. Streaming and schedules are yours to build.</td></tr>
                   <tr><td><strong>Crowdfunding</strong></td><td>Pledges are payments to a campaign contract. Start from <code>Checkout.sol</code> and add goals, deadlines and refunds.</td></tr>
                   <tr><td><strong>Confirmation of Payee</strong></td><td>Check who you&apos;re paying before you sign. QDay&apos;s ERC-8004 registry is still in internal testing and isn&apos;t open for this challenge, so keep the name-to-address mapping in your own contract.</td></tr>
-                  <tr><td><strong>Decentralized Payments</strong></td><td>Gasless checkout (EIP-3009 + relayer) works today. Account abstraction is on its way to this kit.</td></tr>
+                  <tr><td><strong>Decentralized Payments</strong></td><td>PayFlow AI demonstrates standard and gasless merchant checkout alongside policy-controlled agent treasury payments. It does not currently implement ERC-4337 account abstraction.</td></tr>
                   <tr><td><strong>Digital Ownership</strong></td><td>Pay in tUSD8, then mint or transfer the asset in the same contract call.</td></tr>
-                  <tr><td><strong>Native AI Assistants</strong></td><td><code>examples/pay-gasless</code> shows a script that signs and pays without a browser, the starting point for an agent.</td></tr>
+                  <tr><td><strong>Native AI Assistants</strong></td><td>PayFlow AI turns natural-language payment instructions into structured proposals for human review, then uses an authorized agent wallet and AgentPolicyVault for policy-checked execution. The <code>examples/pay-gasless</code> script separately demonstrates relayed checkout.</td></tr>
                   <tr><td><strong>Other business payment tools</strong></td><td>Anything that moves tUSD8 on Aevum for a real business need.</td></tr>
                 </tbody>
               </table>
@@ -125,13 +125,14 @@ make check            # build, Shanghai opcode check, unit tests, fork tests
 # terminal 1: local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
 make fork
 
-# terminal 2: deploy Checkout and give yourself test money
-make deploy-fork                      # prints the Checkout address
+# terminal 2: deploy both contracts and give yourself test money
+make deploy-fork                      # prints Checkout and AgentPolicyVault addresses
 make deal TO=<your wallet address>    # 100 tUSD8 + 10 tQDAY, on the fork only
 
 cp web/.env.example web/.env.local
 #   NEXT_PUBLIC_NETWORKS=fork,aevum
-#   NEXT_PUBLIC_CHECKOUT_FORK=<address from deploy-fork>
+#   NEXT_PUBLIC_CHECKOUT_FORK=<Checkout address from deploy-fork>
+#   NEXT_PUBLIC_VAULT_FORK=<AgentPolicyVault address from deploy-fork>
 #   RELAYER_PRIVATE_KEY=<an anvil test key>   (optional: enables gasless mode)
 make dev
 `}</Code>
@@ -227,8 +228,19 @@ make deploy-aevum ACCOUNT=aevum-deployer          # MERCHANT defaults to the dep
 MERCHANT=0x... make deploy-aevum ACCOUNT=aevum-deployer
 `}</Code>
             <p>
-              Then set <code>NEXT_PUBLIC_CHECKOUT_AEVUM</code> in <code>web/.env.local</code> and add <code>aevum</code> to{" "}
-              <code>NEXT_PUBLIC_NETWORKS</code>.
+              The deployment script creates both <code>Checkout</code> and <code>AgentPolicyVault</code>.
+              It prints their addresses, the token address, and the vault owner. Configure the deployed
+              contracts in <code>web/.env.local</code>:
+            </p>
+            <Code>{`
+NEXT_PUBLIC_NETWORKS=aevum
+NEXT_PUBLIC_CHECKOUT_AEVUM=<Checkout address>
+NEXT_PUBLIC_VAULT_AEVUM=<AgentPolicyVault address>
+NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM=<deployment block number>
+`}</Code>
+            <p>
+              Use the addresses printed by the deployment and the block containing the deployment transaction.
+              Restart the web app after changing environment variables.
             </p>
             <p>
               <strong>Putting the app online:</strong> set <code>NEXT_PUBLIC_NETWORKS=aevum</code> only. With <code>fork</code> or{" "}
@@ -318,6 +330,59 @@ relayer → payWithAuthorization(...) → Checkout
             </ol>
           </section>
 
+          <section id="agent-treasury">
+            <h2>Agent treasury and policy</h2>
+            <p>
+              PayFlow AI separates treasury ownership, payment proposals, human approval, and on-chain execution.
+              The owner controls the vault. An authorized agent can execute payments only within the policy enforced
+              by <code>AgentPolicyVault</code>.
+            </p>
+
+            <h3>Owner workflow</h3>
+            <ol>
+              <li>Connect the owner wallet and deposit tUSD8 into the vault.</li>
+              <li>Configure the authorized agent wallet.</li>
+              <li>Set the maximum amount per payment, daily spending limit, and policy expiry.</li>
+              <li>Allowlist the recipient addresses the agent may pay.</li>
+              <li>Monitor vault balance and remaining daily spending allowance.</li>
+              <li>Revoke the agent when its authorization is no longer needed.</li>
+            </ol>
+
+            <h3>Payment workflow</h3>
+            <ol>
+              <li>Enter a payment instruction in the AI assistant.</li>
+              <li>The assistant returns a structured proposal for review.</li>
+              <li>Review and explicitly approve the proposal in the dashboard.</li>
+              <li>Use the approved details in the agent payment form.</li>
+              <li>The authorized agent wallet submits the transaction.</li>
+              <li><code>AgentPolicyVault</code> checks the policy before transferring tUSD8 to the recipient.</li>
+            </ol>
+
+            <h3>On-chain policy checks</h3>
+            <ul>
+              <li>The caller must be the configured, active agent.</li>
+              <li>The policy must not have expired.</li>
+              <li>The recipient must be allowlisted.</li>
+              <li>The payment amount must be nonzero and within the per-payment limit.</li>
+              <li>The payment must remain within the daily spending limit.</li>
+              <li>The vault must have sufficient token balance.</li>
+            </ul>
+
+            <div className="notice warn">
+              <strong>Human approval is not an on-chain authorization.</strong>
+              <span>
+                Dashboard approval controls the proposal workflow. It does not bypass the contract policy.
+                The vault independently checks every agent payment. The agent wallet also needs native tQDAY
+                to pay transaction gas on Aevum.
+              </span>
+            </div>
+
+            <p>
+              Daily spending is accounted for using UTC day boundaries. Updating a policy does not reset
+              the existing daily spending counter. The owner can revoke the agent and withdraw vault funds.
+            </p>
+          </section>
+
           <section id="differences">
             <h2>Differences from Ethereum</h2>
             <div className="table-wrap">
@@ -371,9 +436,9 @@ make test-fork      Tests against the real tUSD8 on a local fork of Aevum
 make check          Everything CI runs
 make anvil          Empty local chain (31337) with Aevum's EVM rules
 make fork           Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
-make deploy-local   Deploy MockUSD8 + Checkout to \`make anvil\`
-make deploy-fork    Deploy Checkout (real tUSD8) to \`make fork\`
-make deploy-aevum   Deploy Checkout to Aevum testnet (ACCOUNT=<keystore>)
+make deploy-local   Deploy MockUSD8, Checkout + AgentPolicyVault to \`make anvil\`
+make deploy-fork    Deploy Checkout + AgentPolicyVault (real tUSD8) to \`make fork\`
+make deploy-aevum   Deploy Checkout + AgentPolicyVault to Aevum testnet (ACCOUNT=<keystore>)
 make mint           \`make anvil\` only: mint MockUSD8 (TO=, CHECKOUT=, AMOUNT=)
 make deal           \`make fork\` only: give TO tUSD8 and tQDAY
 make dev            Start the web app
@@ -461,9 +526,24 @@ pnpm example read-payments    # every Paid event, 1,000 blocks at a time
             <h2>FAQ</h2>
             <dl className="faq">
               <dt>Do I have to use Checkout?</dt>
-              <dd>No. It&apos;s an example. Keep the parts you need (<code>packages/aevum</code>, the chunked log reader, the setup checker) and replace the rest.</dd>
+              <dd>PayFlow AI uses Checkout for order-based merchant payments and AgentPolicyVault for agent-controlled treasury payments. The contracts are separate; the agent treasury does not depend on Checkout. The repository also contains reusable Aevum utilities, a chunked log reader and setup examples.</dd>
               <dt>Can I use account abstraction?</dt>
-              <dd>It isn&apos;t required for this challenge, and there&apos;s no officially supported bundler or paymaster. A normal wallet plus tUSD8 payments is enough. To spare users gas, use the gasless checkout in this kit (EIP-3009 with a relayer). For budgets, limits, expiry and revoke, write them into your own contract. You can deploy your own ERC-4337 setup if you want to, but the team won&apos;t support or debug it.</dd>
+              <dd>It isn&apos;t required for this challenge, and there&apos;s no officially supported bundler or paymaster. PayFlow AI uses a normal agent wallet and an on-chain AgentPolicyVault for spending limits, recipient allowlisting, expiry and revocation. The agent wallet pays its own tQDAY gas. Checkout&apos;s separate EIP-3009 relayer flow supports gasless buyer payments.</dd>
+
+              <dt>Does the AI execute payments automatically?</dt>
+              <dd>No. The AI assistant creates a structured payment proposal. A human reviews and approves it in the dashboard. Approval only makes the proposal available to the agent payment form; the authorized agent wallet must still submit the transaction.</dd>
+
+              <dt>What prevents an agent from spending beyond its permissions?</dt>
+              <dd>AgentPolicyVault enforces the active agent address, policy expiry, recipient allowlist, maximum payment amount, daily spending limit and available vault balance on-chain. The dashboard cannot override these contract checks.</dd>
+
+              <dt>Does the agent payment require gas?</dt>
+              <dd>Yes. The authorized agent wallet submits the on-chain transaction and needs native tQDAY for gas. The gasless EIP-3009 Checkout flow is separate from AgentPolicyVault payments.</dd>
+
+              <dt>Does PayFlow AI require an OpenAI API key?</dt>
+              <dd>The demo supports a mock proposal parser. OpenAI Responses integration is also available and requires a server-side API key and sufficient API credits. Never expose the key in frontend code or commit it to the repository.</dd>
+
+              <dt>What is the difference between Checkout and AgentPolicyVault?</dt>
+              <dd>Checkout handles order-based merchant payments, including standard and EIP-3009 gasless checkout. AgentPolicyVault holds the owner-funded treasury and enforces spending policies for authorized agent payments. They are separate contracts and workflows.</dd>
               <dt>Can I use Hardhat?</dt>
               <dd>Yes. Set <code>evmVersion: &quot;shanghai&quot;</code> in the Solidity settings, and <code>hardfork: &quot;shanghai&quot;</code> for the Hardhat network.</dd>
               <dt>My transaction fails with invalid opcode.</dt>

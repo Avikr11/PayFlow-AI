@@ -68,7 +68,8 @@ export default function CheckoutPage() {
   });
 
   const amount = parseUnits(demoOrder.total, token.decimals);
-  const enoughBalance = balance.data === undefined || balance.data >= amount;
+  const balanceKnown = balance.data !== undefined;
+  const enoughBalance = balanceKnown && balance.data >= amount;
   const busy = phase === "working";
 
   function reset(nextMode = mode) {
@@ -168,11 +169,13 @@ export default function CheckoutPage() {
     if (!onChain) return "Switch network to pay";
     if (!checkoutAddress) return "Deploy Checkout first";
     if (phase === "done") return "Start a new order";
+    if (balance.isError) return "Balance unavailable";
+    if (!balanceKnown) return "Checking token balance…";
     if (phase === "error") return mode === "gasless" ? "Sign again" : "Try again";
     if (busy) return ["Check your wallet…", mode === "gasless" ? "Waiting for relayer…" : "Check your wallet…", "Confirming…"][step] ?? "Working…";
     return mode === "gasless" ? `Sign & pay ${demoOrder.total} ${token.symbol}` : `Approve & pay ${demoOrder.total} ${token.symbol}`;
   })();
-  const ctaDisabled = !onChain || !checkoutAddress || busy || (!enoughBalance && phase !== "done");
+  const ctaDisabled = !onChain || !checkoutAddress || busy || (phase !== "done" && (!balanceKnown || !enoughBalance));
 
   return (
     <main className="shell">
@@ -258,7 +261,14 @@ export default function CheckoutPage() {
             })}
           </ol>
 
-          {!enoughBalance && phase !== "done" && (
+          {onChain && balance.isError && (
+            <div className="notice bad" role="alert">
+              <strong>Could not read your {token.symbol} balance</strong>
+              <span>{explain(balance.error)} Check your RPC connection and try again.</span>
+            </div>
+          )}
+
+          {balanceKnown && !enoughBalance && phase !== "done" && (
             <div className="notice warn" role="status">
               <strong>Not enough {token.symbol}</strong>
               <span>

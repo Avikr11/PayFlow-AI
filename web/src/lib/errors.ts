@@ -21,7 +21,7 @@ export function explain(error: unknown): string {
       if (reason) return reason;
     }
     if (/insufficient funds/i.test(error.message)) return "Not enough tQDAY for gas. Get some from the faucet, or use Gasless mode.";
-    return error.shortMessage;
+    return error.shortMessage || error.message || "Transaction failed. Check your wallet and network, then try again.";
   }
   return error.message;
 }

@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
-import { isAddress } from "viem";
+import { isAddress, parseUnits } from "viem";
 import { createMockPaymentProposal } from "@/lib/ai/mockPaymentProposal";
 
 export const runtime = "nodejs";
@@ -55,8 +55,37 @@ type PaymentProposal = {
   summary: string;
 };
 
+function isPaymentProposal(value: unknown): value is PaymentProposal {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+
+  return (
+    (candidate.intent === "payment" ||
+      candidate.intent === "not_payment" ||
+      candidate.intent === "unclear") &&
+    (candidate.recipientAddress === null ||
+      typeof candidate.recipientAddress === "string") &&
+    (candidate.amount === null || typeof candidate.amount === "string") &&
+    (candidate.tokenSymbol === "tUSD8" || candidate.tokenSymbol === "unknown") &&
+    typeof candidate.purpose === "string" &&
+    Array.isArray(candidate.missingInformation) &&
+    candidate.missingInformation.every((item) => typeof item === "string") &&
+    typeof candidate.summary === "string"
+  );
+}
+
 export async function POST(req: Request) {
   const provider = process.env.AI_PROVIDER || "openai";
+
+  if (provider !== "mock" && provider !== "openai") {
+    return NextResponse.json(
+      { error: "Invalid AI_PROVIDER configuration. Use \"mock\" or \"openai\"." },
+      { status: 503 },
+    );
+  }
 
   if (provider === "mock") {
     let body: unknown;
@@ -172,7 +201,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const proposal = JSON.parse(response.output_text) as PaymentProposal;
+    const parsed: unknown = JSON.parse(response.output_text);
+
+    if (!isPaymentProposal(parsed)) {
+      return NextResponse.json(
+        { error: "The AI returned an invalid payment proposal. Try again." },
+        { status: 502 },
+      );
+    }
+
+    const proposal = parsed;
 
     const validAddress =
       typeof proposal.recipientAddress === "string" &&
@@ -180,10 +218,18 @@ export async function POST(req: Request) {
       proposal.recipientAddress.toLowerCase() !==
         "0x0000000000000000000000000000000000000000";
 
-    const validAmount =
+    let validAmount = false;
+
+    if (
       typeof proposal.amount === "string" &&
-      /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(proposal.amount) &&
-      Number(proposal.amount) > 0;
+      /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(proposal.amount)
+    ) {
+      try {
+        validAmount = parseUnits(proposal.amount, 6) > 0n;
+      } catch {
+        validAmount = false;
+      }
+    }
 
     const readyForReview =
       proposal.intent === "payment" &&
@@ -201,6 +247,7 @@ export async function POST(req: Request) {
       readyForReview,
       requiresHumanApproval: true,
       transactionSubmitted: false,
+      provider: "openai",
     });
   } catch (error) {
     console.error("[ai/payment-proposal]", error);

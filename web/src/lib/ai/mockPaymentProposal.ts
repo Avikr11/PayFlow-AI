@@ -1,4 +1,4 @@
-import { isAddress } from "viem";
+import { isAddress, parseUnits } from "viem";
 
 export type PaymentProposal = {
   intent: "payment" | "not_payment" | "unclear";
@@ -46,10 +46,17 @@ export function createMockPaymentProposal(message: string) {
       ? addressMatch[0]
       : null;
 
-  const amount =
-    amountMatch && Number(amountMatch[1]) > 0
-      ? amountMatch[1]
-      : null;
+  let amount: string | null = null;
+
+  if (amountMatch) {
+    try {
+      if (parseUnits(amountMatch[1], 6) > 0n) {
+        amount = amountMatch[1];
+      }
+    } catch {
+      // Invalid token precision or amount; keep it missing.
+    }
+  }
 
   const missingInformation: string[] = [];
 

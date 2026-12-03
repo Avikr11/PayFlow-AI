@@ -6,7 +6,7 @@ PayFlow AI gives a business owner a way to fund a stablecoin vault, authorize a 
 
 The AI helps interpret payment instructions. The smart contract—not the AI—enforces the payment permissions and spending limits.
 
-> **Project status:** Smart contracts, dashboard, AI proposal workflow, and local Anvil end-to-end demonstration implemented. Aevum testnet deployment is pending.
+> **Project status:** Smart contracts deployed and verified on QDay Aevum Testnet. Dashboard, AI payment proposal workflow, and local Anvil end-to-end demonstration implemented.
 
 ---
 
@@ -192,6 +192,26 @@ The checkout flow is separate from the policy-controlled agent treasury.
 - RainbowKit
 - OpenAI Responses API integration
 - Rule-based mock payment proposal provider
+
+---
+
+## QDay Aevum Testnet deployment
+
+PayFlow AI's smart contracts are deployed on QDay Aevum Testnet.
+
+| Contract | Address |
+|---|---|
+| Checkout | `0x140C5Da38EF030BF6561E1382Ed246acb6F5f5A82` |
+| AgentPolicyVault | `0xe4C48e330662D65845fDC1Fc8E2AD100044259AD` |
+| tUSD8 | `0x456569838f1d43009A91ebA4263147Afd7233483` |
+
+- Network: QDay Aevum Testnet
+- Chain ID: `44005`
+- RPC: `https://rpc-test.qday.info`
+- Explorer: https://explorer-test.qday.info
+- Vault deployment block: `4181954`
+
+The frontend reads contract addresses and network configuration from environment variables. See `web/.env.example` for the required configuration.
 
 ---
 

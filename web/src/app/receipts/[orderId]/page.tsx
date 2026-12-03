@@ -26,7 +26,7 @@ export default function ReceiptPage() {
   // Anything else in ?tx= is ignored, never shown: a receipt must not display text from the URL.
   const tx = rawTx && isHash(rawTx) ? rawTx : undefined;
   const validOrder = isHex(orderId) && orderId.length === 66;
-  const token = useToken();
+  const token = useToken(net);
 
   const payment = useReadContract({
     address: checkoutAddress,

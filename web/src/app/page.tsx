@@ -27,6 +27,7 @@ export default function SetupPage() {
   const appChain = net.chain;
   const chainMode = net.key;
   const checkoutAddress = net.checkout;
+  const vaultAddress = net.vault;
   const { address, isConnected, chainId, connector } = useAccount();
   const onChain = isConnected && chainId === appChain.id;
   const token = useToken();
@@ -41,6 +42,7 @@ export default function SetupPage() {
     query: { enabled: onChain && Boolean(token.address) },
   });
   const code = useBytecode({ address: checkoutAddress, chainId: appChain.id, query: { enabled: Boolean(checkoutAddress) } });
+  const vaultCode = useBytecode({ address: vaultAddress, chainId: appChain.id, query: { enabled: Boolean(vaultAddress) } });
 
   // Wallets don't list tokens on custom networks by themselves. This asks the wallet to show it
   // on the network it is on now (the app's network, since the button only shows when onChain).
@@ -93,6 +95,13 @@ export default function SetupPage() {
         : code.data && code.data !== "0x"
           ? { title: "Checkout contract", status: "ok", value: short(checkoutAddress), detail: "Deployed and reachable." }
           : { title: "Checkout contract", status: "bad", value: short(checkoutAddress), detail: `No contract at this address on ${appChain.name}. Check the address in web/.env.local.` },
+    !vaultAddress
+      ? { title: "Agent Policy Vault", status: "warn", value: "not set", detail: `No vault address is configured for ${net.label}. Check the network configuration in web/src/lib/env.ts.` }
+      : vaultCode.isLoading
+        ? { title: "Agent Policy Vault", status: "idle", value: short(vaultAddress), detail: "Looking it up…" }
+        : vaultCode.data && vaultCode.data !== "0x"
+          ? { title: "Agent Policy Vault", status: "ok", value: short(vaultAddress), detail: "Deployed and reachable. Agent policy checks can be performed on-chain." }
+          : { title: "Agent Policy Vault", status: "bad", value: short(vaultAddress), detail: `No contract at this address on ${appChain.name}. Check the vault address in web/.env.local.` },
   ];
 
   const passed = checks.filter((c) => c.status === "ok").length;

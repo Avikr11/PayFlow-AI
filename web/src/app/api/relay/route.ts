@@ -45,11 +45,24 @@ const isDev = process.env.NODE_ENV !== "production";
 // One account for the whole process, so viem's nonce manager can hand out nonces to
 // concurrent requests without two transactions colliding.
 let cachedAccount: PrivateKeyAccount | null | undefined;
+
 function relayer(): PrivateKeyAccount | undefined {
   if (cachedAccount !== undefined) return cachedAccount ?? undefined;
+
   const raw = process.env.RELAYER_PRIVATE_KEY?.trim();
   const key = (raw?.startsWith("0x") ? raw : `0x${raw ?? ""}`) as Hex;
-  cachedAccount = raw && isHex(key) && key.length === 66 ? privateKeyToAccount(key, { nonceManager }) : null;
+
+  if (!raw || !isHex(key) || key.length !== 66) {
+    cachedAccount = null;
+    return undefined;
+  }
+
+  try {
+    cachedAccount = privateKeyToAccount(key, { nonceManager });
+  } catch {
+    cachedAccount = null;
+  }
+
   return cachedAccount ?? undefined;
 }
 
@@ -109,6 +122,10 @@ function clientIp(req: Request): string {
 const isUint = (v: unknown): v is string => typeof v === "string" && /^\d{1,78}$/.test(v);
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** The configured network a request is for. No chainId means the default network. */
 function networkFor(chainId: unknown): Network | undefined {
   if (chainId === undefined || chainId === null || chainId === "") return defaultNetwork;
@@ -125,12 +142,14 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (limited(`ip:${clientIp(req)}`, PER_IP_PER_MINUTE)) return fail("Too many requests. Wait a minute.", 429);
 
-  let body: Record<string, unknown>;
+  let body: unknown;
   try {
     body = await req.json();
   } catch {
     return fail("Invalid JSON.");
   }
+
+  if (!isRecord(body)) return fail("Malformed payment request.");
 
   // Only networks the app is configured for, and only their Checkout.
   const net = networkFor(body.chainId);

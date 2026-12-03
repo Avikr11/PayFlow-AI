@@ -586,12 +586,6 @@ export default function DashboardPage() {
       return;
     }
 
-    if (!recipientAllowed.data && !paymentRecipientAllowed.data) {
-      setPaymentError("This recipient is not allowlisted by the vault owner.");
-      setPaymentPhase("error");
-      return;
-    }
-
     if (maxPerPayment.data !== undefined && amount > maxPerPayment.data) {
       setPaymentError("Payment exceeds the maximum amount per transaction.");
       setPaymentPhase("error");
@@ -695,7 +689,7 @@ export default function DashboardPage() {
           <p>Monitor your vault, agent permissions and payment spending.</p>
         </div>
 
-        <span className="pill">READ ONLY</span>
+        <span className="pill">LIVE ON-CHAIN</span>
       </div>
 
       <section className="dashboard-network">
@@ -741,8 +735,7 @@ export default function DashboardPage() {
         <div className="card dashboard-notice">
           <h3>Unable to read vault data</h3>
           <p>
-            Check that Anvil is running, the vault address is correct,
-            and your wallet is connected to the selected network.
+            Check your RPC connection, vault address, and wallet network.
           </p>
         </div>
       )}
