@@ -171,6 +171,13 @@ export default function DashboardPage() {
     query: { enabled: canRead },
   });
 
+  const effectiveSpentToday =
+    dailyLimit.data !== undefined && remainingLimit.data !== undefined
+      ? dailyLimit.data > remainingLimit.data
+        ? dailyLimit.data - remainingLimit.data
+        : 0n
+      : undefined;
+
   const vaultBalance = useReadContract({
     address: vaultAddress,
     abi: agentPolicyVaultAbi,
@@ -751,7 +758,7 @@ export default function DashboardPage() {
 
             <article className="card dashboard-metric">
               <p>Spent today</p>
-              <h2>{formatAmount(spentToday.data, decimals, symbol)}</h2>
+              <h2>{formatAmount(effectiveSpentToday, decimals, symbol)}</h2>
               <span>Agent payments recorded today</span>
             </article>
 
